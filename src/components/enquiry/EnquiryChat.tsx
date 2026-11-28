@@ -122,6 +122,8 @@ export default function EnquiryChat({ hotels, today }: { hotels: Hotel[]; today:
       reportType: 'lost',
       email: normaliseEmail(email),
       emailConfirmed: true,
+      // Only reachable after ticking the acknowledgement in EmailConfirm.
+      acknowledged: true,
       customerName: name,
       bookingRef: booking,
       itemName: conv.draft.itemName,

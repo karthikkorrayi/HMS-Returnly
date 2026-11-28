@@ -4,6 +4,7 @@ import { notify } from '@/components/foundora/Toast'
 import { useEffect, useRef, useState } from 'react'
 import { lookupByLink, lookupEnquiry, replyByLink, replyToEnquiry } from '@/lib/requests/public-actions'
 import { customerStatus, type CustomerStatusView } from '@/lib/requests/types'
+import TrackingTimeline from './TrackingTimeline'
 
 // Two ways in: reference + booking ID (typed), or the private tracking link
 // (/track?ref=…#t=…). The token is read from the part after '#', which the
@@ -110,9 +111,7 @@ export default function TrackEnquiry({ initialRef }: { initialRef: string }) {
 
       {view && status && (
         <section aria-labelledby="trk-status" className="panel p-4 sm:p-6" aria-live="polite">
-          <p className="hint">{view.hotel_name ? `${view.hotel_name} · ` : ''}{view.report_type === 'found' ? 'Found item' : 'Lost item'} · {view.reference} · {view.item_name} · sent {when(view.created_at)}</p>
-          <h2 id="trk-status" className="mt-1 text-2xl font-bold">{status.title}</h2>
-          <p className="mt-1 max-w-prose">{status.body}</p>
+          <TrackingTimeline view={view} />
 
           <h3 className="mt-6 font-bold">Messages</h3>
           <ol className="mt-3 space-y-3">

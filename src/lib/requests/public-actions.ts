@@ -62,6 +62,7 @@ export async function submitReport(payload: ReportPayload): Promise<SubmitResult
   if (!type) return { ok: false, error: 'Choose whether you lost or found an item.' }
   if (!isValidEmail(email)) return { ok: false, error: 'Enter a valid email address.' }
   if (payload.emailConfirmed !== true) return { ok: false, error: 'Please confirm your email address.' }
+  if (payload.acknowledged !== true) return { ok: false, error: 'Please tick the box to confirm how your email address will be used.' }
   if (itemName.length < 2) return { ok: false, error: 'Say what the item is.' }
   if (type === 'lost' && description.length < 3) return { ok: false, error: 'Describe the item.' }
   if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'The date is not valid.' }
@@ -98,6 +99,7 @@ export async function submitReport(payload: ReportPayload): Promise<SubmitResult
         customerName,
         bookingRef,
         whereabouts,
+        acknowledged: true,
       })
     )
     return { ok: true, reference: r.reference, token: r.token }

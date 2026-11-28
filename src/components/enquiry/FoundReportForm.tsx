@@ -64,6 +64,8 @@ export default function FoundReportForm({ hotels, today, initialHotel }: { hotel
       reportType: 'found',
       email: normaliseEmail(email),
       emailConfirmed: true,
+      // Only reachable after ticking the acknowledgement in EmailConfirm.
+      acknowledged: true,
       itemName: item,
       description: details,
       category: category || null,
