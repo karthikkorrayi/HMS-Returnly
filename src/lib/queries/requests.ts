@@ -96,7 +96,7 @@ export async function loadRequestDetail(tx: Tx, id: string): Promise<RequestDeta
   if (!UUID.test(id)) return null
   const req = (
     await tx.query<CustomerRequest>(
-      `select id, reference, report_type, customer_name, booking_ref, customer_email, found_whereabouts, item_name, category, colour, brand, description,
+      `select id, reference, report_type, customer_name, booking_ref, customer_email, guest_acknowledged_at, found_whereabouts, item_name, category, colour, brand, description,
               lost_location, lost_date, status::text as status, assigned_to, approved_item_id, decision_note,
               created_at, updated_at, closed_at
          from public.customer_requests where id = $1`,

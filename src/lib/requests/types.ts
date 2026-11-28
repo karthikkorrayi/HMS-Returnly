@@ -123,6 +123,8 @@ export type CustomerRequest = {
   customer_name: string | null
   booking_ref: string | null
   customer_email: string | null
+  /** When the guest ticked the email acknowledgement before sending (migration 026). */
+  guest_acknowledged_at?: string | null
   found_whereabouts: FoundWhereabouts | null
   item_name: string
   category: string | null
@@ -189,6 +191,8 @@ export type CustomerStatusView = {
   updated_at: string
   can_reply: boolean
   messages: { sender: 'customer' | 'staff' | 'system'; body: string; created_at: string }[]
+  /** Status changes with their times, oldest first (migration 026). Nothing else. */
+  timeline?: { status: RequestStatus; at: string }[]
 }
 
 // The structured report the assistant (lost) or the short form (found)
@@ -210,4 +214,6 @@ export type ReportPayload = {
   customerName: string | null // lost only
   bookingRef: string | null // lost only
   whereabouts: FoundWhereabouts | null // found only
+  /** The guest ticked the acknowledgement (ACK_TEXT, src/lib/requests/email.ts). Required by the server action. */
+  acknowledged?: boolean
 }

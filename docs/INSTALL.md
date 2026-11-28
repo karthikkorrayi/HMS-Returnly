@@ -151,6 +151,8 @@ Run on a phone, on the environment's address. Made-up data only on staging.
 - [ ] a staff member of another hotel can't sign in on your hotel's page ("Username or password is incorrect")
 - [ ] sign out → your hotel's sign-in page
 - [ ] open a customer report → Settings → Access log shows your name, the reference and the time
+- [ ] sending a report: the email step has the acknowledgement box; "Yes, send" asks to tick it first; staff see "Email use acknowledged" on the report
+- [ ] the tracking page shows the reference, a progress bar and a timeline of real status changes with times; "Refresh" after a staff change shows the new step
 - [ ] first-time setup shows one card per step (Next / Back, steps 1–7); a refused value opens the card it belongs to, with everything typed kept
 - [ ] after setup, `/` shows the guest page (as before)
 - [ ] Settings shows "Customer emails" without a warning a few minutes after the first report (the sender reads the same database as the website)

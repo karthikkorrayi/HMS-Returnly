@@ -10,6 +10,7 @@
 // see; staff data, item records and matches are never returned here.
 import type { Tx } from '@/lib/db/core'
 import type { CustomerStatusView, ReportPayload } from './types'
+import { ACK_VERSION } from './email'
 
 export type EnquiryRow = {
   innCode: string
@@ -58,7 +59,12 @@ export async function submitReport(tx: Tx, r: ReportPayload): Promise<{ referenc
     p_booking_ref: r.bookingRef,
     p_whereabouts: r.whereabouts,
   })
-  return res.rows[0].submit_customer_report
+  const saved = res.rows[0].submit_customer_report
+  // In the same transaction: if this fails, the report is not saved either.
+  if (r.acknowledged === true) {
+    await tx.rpc('record_guest_acknowledgement', { p_reference: saved.reference, p_token: saved.token, p_version: ACK_VERSION })
+  }
+  return saved
 }
 
 /** Status by tracking link: reference + token (open, or closed under 30 days). */
