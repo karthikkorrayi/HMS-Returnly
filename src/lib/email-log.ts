@@ -16,6 +16,10 @@ export type EmailLogRow = {
   attempts: number
   last_error: string | null
   reference: string
+  /** What Resend reported after accepting it (migration 027); null = no news yet. */
+  delivery_status?: string | null
+  delivery_detail?: string | null
+  delivery_updated_at?: string | null
 }
 
 export const EMAIL_TEMPLATE_LABEL: Record<string, string> = {
@@ -40,6 +44,28 @@ export const EMAIL_STATUS_LABEL: Record<string, string> = {
   expired: 'Not sent (too old)',
 }
 
+/**
+ * What staff see for each email: before sending, our own status; after
+ * Resend accepted it, what Resend reported (webhooks, migration 027).
+ * "Accepted by Resend" alone does not mean it reached the inbox.
+ */
+export const DELIVERY_LABEL: Record<string, string> = {
+  accepted: 'Accepted by Resend',
+  delivered: 'Delivered',
+  delayed: 'Delivery delayed (Resend keeps trying)',
+  bounced: 'Bounced (address will not be emailed again)',
+  complained: 'Marked as spam by the guest (not emailed again)',
+  failed: 'Rejected by Resend',
+}
+export const SHOWN_STATUS_LABEL: Record<string, string> = { ...EMAIL_STATUS_LABEL, ...DELIVERY_LABEL }
+delete SHOWN_STATUS_LABEL.sent
+
+/** The one status to show: our status until sent, then Resend's report. */
+export function shownStatus(row: Pick<EmailLogRow, 'status' | 'delivery_status'>): string {
+  if (row.status !== 'sent') return row.status
+  return row.delivery_status ?? 'accepted'
+}
+
 /** a.guest@example.com → a••••t@example.com */
 export function maskEmail(email: string): string {
   const [user, domain] = email.split('@')
@@ -50,7 +76,7 @@ export function maskEmail(email: string): string {
 export async function loadEmailLog(tx: Tx, limit = 50): Promise<EmailLogRow[]> {
   const { rows } = await tx.query<EmailLogRow>(
     `select o.id::float8 as id, o.created_at, o.sent_at, o.template, o.status, o.recipient, o.subject, o.body_text,
-            o.attempts, o.last_error, r.reference
+            o.attempts, o.last_error, r.reference, o.delivery_status, o.delivery_detail, o.delivery_updated_at
        from public.email_outbox o join public.customer_requests r on r.id = o.request_id
       order by o.id desc limit $1`,
     [Math.min(Math.max(limit, 1), 200)]
@@ -66,7 +92,7 @@ export async function loadEmailLog(tx: Tx, limit = 50): Promise<EmailLogRow[]> {
 /** The sender runs every 5 minutes; after 15 without a run it is "late". */
 export const SENDER_LATE_MINUTES = 15
 
-export type SenderHeartbeat = { finishedAt: Date | null; ok: boolean; mode: string | null; waiting: number; oldestWaiting: Date | null }
+export type SenderHeartbeat = { finishedAt: Date | null; ok: boolean; mode: string | null; waiting: number; oldestWaiting: Date | null; stopReason?: string | null }
 export type SenderStatus = { state: 'ok' | 'late' | 'never' | 'off'; text: string }
 
 export function senderStatus(h: SenderHeartbeat, now: Date = new Date()): SenderStatus {
@@ -84,18 +110,24 @@ export function senderStatus(h: SenderHeartbeat, now: Date = new Date()): Sender
   if (h.mode && h.mode !== 'live') {
     return { state: 'off', text: `The email sender ran ${ago} in “${h.mode}” mode: customers are not being emailed. Set EMAIL_MODE=live on “email-dispatch”.` }
   }
-  if (!h.ok) return { state: 'late', text: `The email sender ran ${ago} but stopped early (Brevo refused the API key). ${h.waiting ? waiting + '.' : ''}` }
+  if (!h.ok) {
+    const why = h.stopReason === 'quota'
+      ? 'the Resend sending quota for today or this month is used up; emails wait and go out once it resets'
+      : 'Resend refused the request: check RESEND_API_KEY and EMAIL_FROM on “email-dispatch”, and that the domain is verified in Resend'
+    return { state: 'late', text: `The email sender ran ${ago} but stopped early (${why}).${h.waiting ? ` ${waiting}.` : ''}` }
+  }
   return { state: 'ok', text: `Email sender checked ${ago}.${h.waiting ? ` ${waiting} (next attempt soon).` : ''}` }
 }
 
 export async function loadSenderHeartbeat(tx: Tx): Promise<SenderHeartbeat> {
-  const { rows } = await tx.query<{ finished_at: Date | string | null; ok: boolean | null; summary: { mode?: string } | null; waiting: number; oldest_waiting: Date | string | null }>(
+  const { rows } = await tx.query<{ finished_at: Date | string | null; ok: boolean | null; summary: { mode?: string; stop_reason?: string | null } | null; waiting: number; oldest_waiting: Date | string | null }>(
     'select finished_at, ok, summary, waiting, oldest_waiting from public.last_email_dispatch()')
   const r = rows[0]
   return {
     finishedAt: r?.finished_at ? new Date(r.finished_at) : null,
     ok: r?.ok ?? false,
     mode: r?.summary?.mode ?? null,
+    stopReason: r?.summary?.stop_reason ?? null,
     waiting: r?.waiting ?? 0,
     oldestWaiting: r?.oldest_waiting ? new Date(r.oldest_waiting) : null,
   }

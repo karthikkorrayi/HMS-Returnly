@@ -67,6 +67,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
       ? ([['Where it is now', req.found_whereabouts ? WHEREABOUTS_LABEL[req.found_whereabouts] : '—']] as [string, string][])
       : ([['Customer', req.customer_name ?? '—'], ['Booking ID', req.booking_ref ?? '—']] as [string, string][])),
     ['Email', req.customer_email ?? 'Not given (sent before email was asked)'],
+    ['Email use acknowledged', req.guest_acknowledged_at ? formatDateTime(req.guest_acknowledged_at) : 'Not recorded (sent before this was asked)'],
     ['Item', req.item_name],
     ['Type', req.category ? CATEGORY_LABEL[req.category] : 'Not given'],
     ['Colour', req.colour ?? '—'],
