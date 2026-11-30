@@ -72,6 +72,9 @@ Set once in the environment's Shared Variables; services refer to them as
 | `APP_USER_PASSWORD` | `app_user` login (the web app) |
 | `AUTH_SERVICE_PASSWORD` | `auth_service` login (sign-in) |
 | `BETTER_AUTH_SECRET` | signs sessions; different per environment |
+| `RESEND_API_KEY` | Resend sending key (`re_…`), one per environment |
+| `EMAIL_LINK_SECRET` | tracking-link secret, one per environment |
+| `RESEND_WEBHOOK_SECRET` | Resend webhook signing secret (`whsec_…`), one per environment |
 
 ### Bucket (photos)
 
@@ -227,12 +230,40 @@ EMAIL_ALLOWLIST=<your own test addresses, comma-separated>
   unverified domain (401/403) or a used-up quota stops the run and keeps every
   email without using up attempts; "too many requests" waits as Resend asks.
   An email still waiting after a day is marked "expired" instead of arriving late.
-- "sent" means **accepted by Resend**, not delivered: Resend → Emails shows
-  Delivered / Bounced. Test a key from your computer with
+- "sent" means **accepted by Resend**, not delivered. With the webhook below,
+  Settings → Customer emails shows what happened next. Test a key from your computer with
   `RESEND_API_KEY=… npm run email:test-send -- --to you@example.com`.
 - Log of a good run: `emails: sent N, previewed N, …` then `✓ done`.
 - Same `app_owner` trade-off as `daily-cleanup`; a dedicated role with only
   the sending rights is the planned improvement.
+
+### Delivery reports: Resend webhook (PR T)
+
+Resend calls the **website** (not email-dispatch) at
+`POST /api/webhooks/resend` when an email is delivered, delayed, bounced,
+marked as spam or fails. One webhook per environment, each with its own
+signing secret:
+
+| Environment | Endpoint URL | Events |
+|---|---|---|
+| staging | `https://<staging web domain>/api/webhooks/resend` | `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed` |
+| production | `https://hotel.foundora.co.uk/api/webhooks/resend` | the same five |
+
+- Variable on the **web** service only:
+  `RESEND_WEBHOOK_SECRET=${{shared.RESEND_WEBHOOK_SECRET}}`, the value (starts
+  `whsec_`) from Resend → Webhooks → the endpoint → Signing secret, put in that
+  environment's Shared Variables. Without it the endpoint answers 500 and
+  Resend keeps retrying (nothing is lost for a few days).
+- The signature (Svix format: `svix-id`, `svix-timestamp`, `svix-signature`)
+  is checked before anything is read; unsigned, altered or older-than-5-minute
+  calls get 401. Each delivery id is stored once; a status never steps back.
+- Bounced or "marked as spam": the address is added to the suppression list
+  and that hotel's later emails to it show "Not sent (address bounced before)".
+- Emails the database doesn't know (the other environment's webhook pointed
+  at the wrong site) are answered 200 and ignored.
+- Settings → Customer emails: Accepted by Resend → Delivered / Delivery
+  delayed / Bounced / Marked as spam / Rejected by Resend.
+- Leave Resend's open and click tracking **off** (privacy; nothing here uses it).
 
 ### Addresses (decided 2026-11-04: paths only, one domain)
 

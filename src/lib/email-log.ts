@@ -16,6 +16,10 @@ export type EmailLogRow = {
   attempts: number
   last_error: string | null
   reference: string
+  /** What Resend reported after accepting it (migration 027); null = no news yet. */
+  delivery_status?: string | null
+  delivery_detail?: string | null
+  delivery_updated_at?: string | null
 }
 
 export const EMAIL_TEMPLATE_LABEL: Record<string, string> = {
@@ -40,6 +44,28 @@ export const EMAIL_STATUS_LABEL: Record<string, string> = {
   expired: 'Not sent (too old)',
 }
 
+/**
+ * What staff see for each email: before sending, our own status; after
+ * Resend accepted it, what Resend reported (webhooks, migration 027).
+ * "Accepted by Resend" alone does not mean it reached the inbox.
+ */
+export const DELIVERY_LABEL: Record<string, string> = {
+  accepted: 'Accepted by Resend',
+  delivered: 'Delivered',
+  delayed: 'Delivery delayed (Resend keeps trying)',
+  bounced: 'Bounced (address will not be emailed again)',
+  complained: 'Marked as spam by the guest (not emailed again)',
+  failed: 'Rejected by Resend',
+}
+export const SHOWN_STATUS_LABEL: Record<string, string> = { ...EMAIL_STATUS_LABEL, ...DELIVERY_LABEL }
+delete SHOWN_STATUS_LABEL.sent
+
+/** The one status to show: our status until sent, then Resend's report. */
+export function shownStatus(row: Pick<EmailLogRow, 'status' | 'delivery_status'>): string {
+  if (row.status !== 'sent') return row.status
+  return row.delivery_status ?? 'accepted'
+}
+
 /** a.guest@example.com → a••••t@example.com */
 export function maskEmail(email: string): string {
   const [user, domain] = email.split('@')
@@ -50,7 +76,7 @@ export function maskEmail(email: string): string {
 export async function loadEmailLog(tx: Tx, limit = 50): Promise<EmailLogRow[]> {
   const { rows } = await tx.query<EmailLogRow>(
     `select o.id::float8 as id, o.created_at, o.sent_at, o.template, o.status, o.recipient, o.subject, o.body_text,
-            o.attempts, o.last_error, r.reference
+            o.attempts, o.last_error, r.reference, o.delivery_status, o.delivery_detail, o.delivery_updated_at
        from public.email_outbox o join public.customer_requests r on r.id = o.request_id
       order by o.id desc limit $1`,
     [Math.min(Math.max(limit, 1), 200)]
